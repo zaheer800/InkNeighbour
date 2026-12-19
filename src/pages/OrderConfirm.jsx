@@ -8,6 +8,7 @@ import UPIQRCode from '../components/UPIQRCode'
 import Button from '../components/ui/Button'
 import AppNav from '../components/AppNav'
 import Footer from '../components/Footer'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const STATUS_STEPS = [
   { key: 'submitted',  label: 'Received',  icon: ClipboardList },
@@ -26,6 +27,7 @@ function getStepIndex(status) {
 }
 
 export default function OrderConfirm() {
+  useDocumentTitle('Order confirmation')
   const { slug, jobId } = useParams()
   const { t } = useTranslation()
   const [job, setJob] = useState(null)

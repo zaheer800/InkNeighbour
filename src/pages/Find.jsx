@@ -11,6 +11,7 @@ import Button from '../components/ui/Button'
 import Footer from '../components/Footer'
 import AppNav from '../components/AppNav'
 import ProviderCard from '../components/ProviderCard'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 // Popup content is HTML built from owner-entered text (shop and owner names), so it must be escaped.
 const escapeHtml = (v) =>
@@ -57,6 +58,7 @@ async function geocodePincode(pincode) {
 }
 
 export default function Find() {
+  useDocumentTitle('Find a printer near you')
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const pincode = searchParams.get('pincode') || ''

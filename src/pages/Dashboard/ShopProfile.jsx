@@ -13,6 +13,7 @@ import AppNav from '../../components/AppNav'
 import DashboardNav from '../../components/DashboardNav'
 import ShopLocationMap from '../../components/ShopLocationMap'
 import ShopQRCode from '../../components/ShopQRCode'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const SERVICE_LABELS = {
   scan:           'Scanning',
@@ -55,6 +56,7 @@ function makeCustomServiceCode() {
 }
 
 export default function ShopProfile() {
+  useDocumentTitle('Shop profile')
   const { t } = useTranslation()
   const { owner, loading: ownerLoading, updateOwner } = useOwner()
 

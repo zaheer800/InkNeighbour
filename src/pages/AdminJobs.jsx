@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { formatCurrency } from '../lib/countries'
 import AppNav from '../components/AppNav'
 import Footer from '../components/Footer'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const STATUS_COLORS = {
   submitted:        'bg-amber/10 text-amber',
@@ -27,6 +28,7 @@ function timeLabel(date) {
 }
 
 export default function AdminJobs() {
+  useDocumentTitle('Admin — Jobs')
   const { signOut } = useAuth()
   const [searchParams] = useSearchParams()
   const period = searchParams.get('period') || 'today'

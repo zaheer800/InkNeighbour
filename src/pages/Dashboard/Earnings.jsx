@@ -13,6 +13,7 @@ import Button from '../../components/ui/Button'
 import AppNav from '../../components/AppNav'
 import DashboardNav from '../../components/DashboardNav'
 import ShopQRCode from '../../components/ShopQRCode'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const PERIODS = ['today', 'week', 'month', 'all']
 const PERIOD_LABELS = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' }
@@ -40,6 +41,7 @@ function getPeriodStart(period) {
 }
 
 export default function DashboardEarnings() {
+  useDocumentTitle('Earnings')
   const { t } = useTranslation()
   const { owner } = useOwner()
   const { jobs } = useJobs()

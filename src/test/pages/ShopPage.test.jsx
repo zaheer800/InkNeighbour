@@ -98,3 +98,27 @@ describe('ShopPage — customer phone validation', () => {
     expect(await screen.findByText('Upload document')).toBeInTheDocument()
   })
 })
+
+describe('ShopPage — shop not found', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('shows nav and a link back to find instead of a bare message', async () => {
+    supabase.from
+      .mockReturnValueOnce({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null })
+      })
+      .mockReturnValueOnce({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null })
+      })
+    renderShopPage()
+
+    expect(await screen.findByText('errors.shop_not_found')).toBeInTheDocument()
+    expect(screen.getByText('nav.find_printer').closest('a')).toHaveAttribute('href', '/find')
+  })
+})

@@ -68,6 +68,7 @@ export default function UploadZone({ onFileReady }) {
   function removeFile() {
     setFile(null)
     setPageCount(null)
+    setError(null)
     onFileReady({ file: null, pageCount: null })
   }
 
@@ -85,12 +86,12 @@ export default function UploadZone({ onFileReady }) {
                 {file.size >= 1024 * 1024
                   ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
                   : `${(file.size / 1024).toFixed(0)} KB`}
-                {detecting && <span className="ml-2 text-violet">{t('upload.detecting_pages')}</span>}
+                {detecting && <span className="text-violet"> · {t('upload.detecting_pages')}</span>}
                 {!detecting && pageCount !== null && (
-                  <span className="ml-2 text-green font-semibold">{t('upload.pages_detected', { count: pageCount })}</span>
+                  <span className="text-green font-semibold"> · {t('upload.pages_detected', { count: pageCount })}</span>
                 )}
                 {!detecting && pageCount === null && (
-                  <span className="ml-2 text-amber">{t('upload.pages_unknown')}</span>
+                  <span className="text-amber"> · {t('upload.pages_unknown')}</span>
                 )}
               </p>
             </div>

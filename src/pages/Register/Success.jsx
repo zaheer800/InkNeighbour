@@ -5,8 +5,10 @@ import { CheckCircle2, Mail, MessageCircle, Clock, Printer, Bell } from 'lucide-
 import Button from '../../components/ui/Button'
 import AppNav from '../../components/AppNav'
 import Footer from '../../components/Footer'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 export default function Success() {
+  useDocumentTitle('Registration complete')
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
