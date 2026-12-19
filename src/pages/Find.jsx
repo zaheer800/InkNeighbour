@@ -6,6 +6,7 @@ import { createOlaMap } from '../lib/olaMap'
 import { supabase } from '../lib/supabase'
 import { formatCurrency } from '../lib/countries'
 import { resolveNextAvailable } from '../lib/availability'
+import { pincodeLooseMatch } from '../lib/pincodeMatch'
 import Button from '../components/ui/Button'
 import Footer from '../components/Footer'
 import AppNav from '../components/AppNav'
@@ -126,19 +127,22 @@ export default function Find() {
         return
       }
 
-      // Pincode/locality mode — run home query, shop query, and pincode geocode in parallel
+      // Pincode/locality mode — run home query, shop query, and pincode geocode in parallel.
+      // No exact postal_code filter here: results are filtered client-side below using
+      // geocode+radius (same treatment as shops), with postal_code match as fallback.
       const homeQuery = pincode
         ? supabase
             .from('owners')
             .select(`
               id, name, shop_name, status, bw_rate, color_rate, delivery_fee,
               country_code, provider_type, manual_state, system_override, override_expires_at,
+              lat, lng,
               societies!inner(id, name, slug, city, state, postal_code),
               feedback(star_rating)
             `)
             .eq('provider_type', 'home')
-            .eq('societies.postal_code', pincode)
             .eq('status', 'active')
+            .limit(200)
         : Promise.resolve({ data: [] })
 
       const shopQuery = supabase
@@ -163,13 +167,39 @@ export default function Find() {
 
       if (pincodeCenter) setPincodeLatLng([pincodeCenter.lat, pincodeCenter.lng])
 
-      setHomeShops(homeRes.data || [])
+      const rawHomes = homeRes.data || []
+
+      // Same treatment as shops: proximity when we have coords + a geocoded centre,
+      // else fall back to the society's postal_code (exact, then same-postal-circle prefix).
+      const filteredHomes = rawHomes
+        .map(s => {
+          const hasCoords = s.lat != null && s.lng != null
+          const distKm = hasCoords && pincodeCenter
+            ? haversineKm(pincodeCenter.lat, pincodeCenter.lng, s.lat, s.lng)
+            : null
+          return { ...s, _distKm: distKm }
+        })
+        .filter(s => {
+          if (s._distKm != null) return s._distKm <= PINCODE_RADIUS_KM
+          if (!pincode) return true
+          return pincodeLooseMatch(s.societies?.postal_code, pincode)
+        })
+        .sort((a, b) => {
+          if (a._distKm != null && b._distKm != null) return a._distKm - b._distKm
+          if (a._distKm != null) return -1
+          if (b._distKm != null) return 1
+          return 0
+        })
+        .map(({ _distKm, ...s }) => _distKm != null ? { ...s, distance_km: _distKm } : s)
+
+      setHomeShops(filteredHomes)
 
       const rawShops = shopRes.data || []
 
       // Primary: proximity search using geocoded pincode centre (works even when
       // shop_address pincode differs from the searched pincode due to geocoding drift).
-      // Fallback: text match in shop_address/locality for shops without coordinates.
+      // Fallback: text match in shop_address/locality, then same-postal-circle prefix,
+      // for shops without coordinates or when geocoding failed.
       const filteredShops = rawShops
         .map(s => {
           const hasCoords = s.lat != null && s.lng != null
@@ -181,7 +211,7 @@ export default function Find() {
         .filter(s => {
           if (s._distKm != null) return s._distKm <= PINCODE_RADIUS_KM
           if (!pincode) return true
-          return (s.shop_address || '').includes(pincode) || (s.locality || '').includes(pincode)
+          return pincodeLooseMatch(s.shop_address, pincode) || pincodeLooseMatch(s.locality, pincode)
         })
         .sort((a, b) => {
           if (a._distKm != null && b._distKm != null) return a._distKm - b._distKm
