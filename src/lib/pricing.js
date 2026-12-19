@@ -16,14 +16,20 @@ export function calculateTotal(pages, copies, ratePerPage, deliveryFee) {
   return (pages * copies * ratePerPage) + deliveryFee
 }
 
+// shortcut: A3 rate is a flat 2x of A4 (double the paper), not owner-configurable.
+// Upgrade to a per-paper-size rate column if owners need to set this themselves.
+export const A3_RATE_MULTIPLIER = 2
+
 /**
- * Get the rate per page for a given print type.
+ * Get the rate per page for a given print type and paper size.
  * @param {'bw'|'color'} printType
  * @param {object} owner - Owner record with bw_rate and color_rate
+ * @param {string} [paperSize] - 'A3' doubles the base rate; all other sizes use the base rate
  * @returns {number} Rate per page in smallest currency unit
  */
-export function getRatePerPage(printType, owner) {
-  return printType === 'color' ? owner.color_rate : owner.bw_rate
+export function getRatePerPage(printType, owner, paperSize) {
+  const base = printType === 'color' ? owner.color_rate : owner.bw_rate
+  return paperSize === 'A3' ? base * A3_RATE_MULTIPLIER : base
 }
 
 /**

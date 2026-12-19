@@ -388,7 +388,8 @@
     "drop_here": "Drop your file here",
     "accepted_types": "PDF, JPG, PNG · Max 10MB",
     "detecting_pages": "Detecting pages...",
-    "pages_detected": "{{count}} pages detected",
+    "pages_detected_one": "{{count}} page detected",
+    "pages_detected_other": "{{count}} pages detected",
     "pages_unknown": "Page count unknown",
     "page_count_unknown_hint": "We couldn't detect the page count. The owner will confirm before printing.",
     "remove": "Remove file"
@@ -403,7 +404,8 @@
     "pages": "pages",
     "copies": "copies",
     "delivery_fee": "Delivery fee",
-    "total": "Total"
+    "total": "Total",
+    "a3_multiplier": "A3 — 2x rate"
   },
   "errors": {
     "file_too_large": "Your file is too large. Please compress it and try again.",

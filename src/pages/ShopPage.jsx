@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { formatCurrency, getCountry } from '../lib/countries'
 import { getRatePerPage, getPriceBreakdown } from '../lib/pricing'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { StarDisplay } from '../components/StarRating'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
@@ -127,6 +128,8 @@ export default function ShopPage() {
     load()
   }, [slug])
 
+  useDocumentTitle(shopData?.owner?.shop_name || shopData?.owner?.name || null)
+
   const orderFormRef = useRef(null)
   const [showBottomNav, setShowBottomNav] = useState(false)
 
@@ -190,8 +193,17 @@ export default function ShopPage() {
   )
 
   if (!shopData) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <p className="text-muted">{t('errors.shop_not_found')}</p>
+    <div className="min-h-screen bg-bg flex flex-col">
+      <AppNav />
+      <div className="flex-1 flex items-center justify-center px-4">
+        <div className="text-center space-y-3 max-w-sm">
+          <Printer size={48} className="text-muted mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-ink">{t('errors.shop_not_found')}</h1>
+          <Link to="/find" className="text-violet font-semibold underline underline-offset-2">
+            {t('nav.find_printer')}
+          </Link>
+        </div>
+      </div>
     </div>
   )
 
@@ -209,7 +221,7 @@ export default function ShopPage() {
       : null
 
   const paymentMethods = getPaymentMethods(countryCode, owner)
-  const ratePerPage    = getRatePerPage(form.print_type, owner)
+  const ratePerPage    = getRatePerPage(form.print_type, owner, form.paper_size)
   const pages          = form.pageCount || 1
 
   // For print shops with tiers, delivery fee is confirmed by the owner on accept.
@@ -918,6 +930,7 @@ export default function ShopPage() {
                 ratePerPage={ratePerPage}
                 deliveryFee={effectiveDeliveryFee}
                 countryCode={countryCode}
+                paperSize={form.paper_size}
               />
               {isShop && owner.delivery_fee_tiers?.length > 0 && (
                 <div className="bg-amber/10 border border-amber/20 rounded-xl px-4 py-3 text-sm text-amber leading-snug">
