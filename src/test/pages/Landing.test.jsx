@@ -114,4 +114,10 @@ describe('Landing page', () => {
     renderLanding()
     expect(screen.getByRole('link', { name: /terms/i })).toBeInTheDocument()
   })
+
+  it('marks the sample provider cards as examples, not real listings', () => {
+    renderLanding()
+    // One MOCK_PROVIDERS card per provider type (home, shop, ...) — each must carry the label
+    expect(screen.getAllByText('Example listing').length).toBeGreaterThan(0)
+  })
 })

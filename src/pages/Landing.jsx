@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import Badge from '../components/ui/Badge'
 import {
   MapPin, LocateFixed, Loader2, Upload, Package,
   CheckCircle, Home, Store, Star,
@@ -320,7 +321,10 @@ export default function Landing() {
 
                   {/* Name & type */}
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted mb-1">{p.label}</p>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{p.label}</p>
+                      <Badge label="Example listing" variant="muted" className="!px-2 !py-0.5 !text-[10px]" />
+                    </div>
                     <p className="font-display font-bold text-ink text-base leading-tight">{p.name}</p>
                   </div>
 
