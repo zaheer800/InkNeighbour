@@ -45,6 +45,16 @@ describe('pricing — getRatePerPage', () => {
   it('defaults to bw_rate for unknown type', () => {
     expect(getRatePerPage('unknown', owner)).toBe(200)
   })
+
+  it('doubles the rate for A3 paper size', () => {
+    expect(getRatePerPage('bw', owner, 'A3')).toBe(400)
+    expect(getRatePerPage('color', owner, 'A3')).toBe(1000)
+  })
+
+  it('does not change the rate for A4 or no paper size', () => {
+    expect(getRatePerPage('bw', owner, 'A4')).toBe(200)
+    expect(getRatePerPage('bw', owner)).toBe(200)
+  })
 })
 
 describe('pricing — validateRate', () => {

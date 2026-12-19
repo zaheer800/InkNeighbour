@@ -7,10 +7,12 @@ import StarRating from '../components/StarRating'
 import Button from '../components/ui/Button'
 import AppNav from '../components/AppNav'
 import Footer from '../components/Footer'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const THUMB_BASE = 'flex-1 flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 font-bold min-h-[80px] transition-colors cursor-pointer'
 
 export default function FeedbackForm() {
+  useDocumentTitle('Share your feedback')
   const { jobId } = useParams()
   const { t } = useTranslation()
   const [job, setJob] = useState(null)

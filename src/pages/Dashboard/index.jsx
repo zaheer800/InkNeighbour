@@ -18,6 +18,7 @@ import Footer from '../../components/Footer'
 import SLACountdown from '../../components/SLACountdown'
 import ReliabilityScore from '../../components/ReliabilityScore'
 import PreCommitmentPrompt from '../../components/PreCommitmentPrompt'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatCurrency } from '../../lib/countries'
 import { setupOwnerPush } from '../../notifications/index'
 import { playNotificationSound, unlockAudio } from '../../lib/sound'
@@ -34,6 +35,7 @@ const TAB_LABELS = {
 }
 
 export default function DashboardJobs() {
+  useDocumentTitle('Dashboard')
   const { t } = useTranslation()
   const { signOut } = useAuth()
   const { owner, loading: ownerLoading, toggleStatus, isSoftLocked, fetchOwner } = useOwner()

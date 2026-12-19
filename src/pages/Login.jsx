@@ -6,8 +6,10 @@ import { Printer, Mail, Lock, ChevronLeft, ArrowLeft, CheckCircle2, Eye, EyeOff 
 import Button from '../components/ui/Button'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export default function Login() {
+  useDocumentTitle('Owner login')
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { signIn, session } = useAuth()

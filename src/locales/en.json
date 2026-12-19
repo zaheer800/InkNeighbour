@@ -58,6 +58,7 @@
     "filter_empty_desc": "Try the \"All\" filter to see every printer nearby.",
     "view_list": "List",
     "view_map": "Map",
+    "map_failed": "Map couldn't load — browse the list instead.",
     "delivery_radius": "Delivery radius",
     "order_cta": "Order from this shop",
     "order_home_cta": "Request a printout",
@@ -317,6 +318,7 @@
     "contact_call": "Call",
     "contact_whatsapp": "WhatsApp",
     "contact_directions": "Directions",
+    "map_failed": "Map couldn't load — here's the address",
     "services_title": "Additional services",
     "delivery_tiers_title": "Delivery fees",
     "delivery_fee_estimated": "Actual delivery fee confirmed by the shop based on your distance."
@@ -386,7 +388,8 @@
     "drop_here": "Drop your file here",
     "accepted_types": "PDF, JPG, PNG · Max 10MB",
     "detecting_pages": "Detecting pages...",
-    "pages_detected": "{{count}} pages detected",
+    "pages_detected_one": "{{count}} page detected",
+    "pages_detected_other": "{{count}} pages detected",
     "pages_unknown": "Page count unknown",
     "page_count_unknown_hint": "We couldn't detect the page count. The owner will confirm before printing.",
     "remove": "Remove file"
@@ -401,7 +404,8 @@
     "pages": "pages",
     "copies": "copies",
     "delivery_fee": "Delivery fee",
-    "total": "Total"
+    "total": "Total",
+    "a3_multiplier": "A3 — 2x rate"
   },
   "errors": {
     "file_too_large": "Your file is too large. Please compress it and try again.",

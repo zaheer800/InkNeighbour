@@ -187,3 +187,29 @@ list once prioritized for a run.
   conflicts with the elder-friendly/minimal-interaction UI constraint and isn't a confirmed
   InkNeighbour use case (most customers likely upload files, not photos of paper) -- revisit only
   if usage data shows otherwise.
+
+## Owner CRM (separate track, planned 2026-11-21, parked for next week)
+
+Spec: `docs/owner-crm-spec.md`, adapted from the owner's uploaded CRM/Order Management/Delivery
+PRD v1.1 after scoping it down to an owner-facing feature (not a platform ops/admin backoffice --
+there is no Operations Staff role here). Schema audit already done; see the spec for why this
+isn't a literal implementation of the uploaded PRD (identity-table collision with the Mobile app's
+`customers`, the protected one-way `jobs.status` enum, the unrelated existing "CRM" repo used for
+WhatsApp sending, and the lack of any owner-editable price path today).
+
+- [ ] C1. Delivery & tracking: owner records hand-delivery / customer pickup / booked parcel
+  service (Ola, Uber, Rapido, Porter, Shadowfax, or custom) per job; a booked-service tracking URL
+  is shown to the customer on the existing `OrderConfirm.jsx` tracking page. New `job_deliveries`
+  side table, 1:1 with `jobs`; does not touch `jobs.status`.
+- [ ] C2. Customer book: a view over the owner's own `jobs` grouped by phone (order count, last
+  order, lifetime value, rating) -- no new identity table. New "Customers" tab under "More."
+- [ ] C3. Bulk orders: `jobs.is_bulk` flag plus an owner-initiated, note-required override of
+  `total_amount` for negotiated bulk pricing (the default `pricing.js` formula still applies to
+  every ordinary job).
+- [ ] C4. Lead management: new `leads` table (name, phone, source, pipeline status, expected
+  value, follow-up date), fully separate from `jobs`/`customers` since a lead hasn't ordered yet.
+  Manual pipeline in v1; no auto-conversion.
+
+Do C1 first -- it is the only slice with no open scoping questions and the clearest customer-facing
+payoff. Each of C1-C4 may split further into migration/UI sub-items when picked up, per the
+one-item-per-run rule above.

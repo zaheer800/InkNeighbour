@@ -10,8 +10,10 @@ import Input from '../../components/ui/Input'
 import Modal from '../../components/ui/Modal'
 import AppNav from '../../components/AppNav'
 import DashboardNav from '../../components/DashboardNav'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 export default function DashboardSettings() {
+  useDocumentTitle('Settings')
   const { t } = useTranslation()
   const { signOut } = useAuth()
   const { owner, loading: ownerLoading, updateOwner } = useOwner()

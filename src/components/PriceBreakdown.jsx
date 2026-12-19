@@ -6,7 +6,7 @@ import { formatCurrency } from '../lib/countries'
  * Displays a clear, line-by-line price breakdown for a print job.
  * No hidden fees — transparent pricing per PRD requirement.
  */
-export default function PriceBreakdown({ pages, copies, ratePerPage, deliveryFee, countryCode = 'IN' }) {
+export default function PriceBreakdown({ pages, copies, ratePerPage, deliveryFee, countryCode = 'IN', paperSize }) {
   const { t } = useTranslation()
   const { printSubtotal, total } = getPriceBreakdown(pages, copies, ratePerPage, deliveryFee)
 
@@ -17,7 +17,10 @@ export default function PriceBreakdown({ pages, copies, ratePerPage, deliveryFee
   return (
     <div className="bg-bg rounded-xl p-4 space-y-2 text-base">
       <div className="flex justify-between text-muted">
-        <span>{pages} {t('price.pages')} × {copies} {t('price.copies')} × {fmt(ratePerPage)}</span>
+        <span>
+          {pages} {t('price.pages')} × {copies} {t('price.copies')} × {fmt(ratePerPage)}
+          {paperSize === 'A3' && <span className="text-amber font-semibold"> ({t('price.a3_multiplier')})</span>}
+        </span>
         <span className="font-medium text-ink">{fmt(printSubtotal)}</span>
       </div>
       {deliveryFee > 0 && (

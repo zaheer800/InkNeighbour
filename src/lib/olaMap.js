@@ -30,12 +30,16 @@ export async function loadMapLibre() {
 }
 
 /**
- * Create a map with Ola's style. Pass MapLibre options (container, center [lng, lat], zoom, ...).
+ * Create a map with Ola's style. Pass MapLibre options (container, center [lng, lat], zoom, ...)
+ * plus an optional `onError(message)` — MapLibre loads the style/tiles asynchronously, so a bad
+ * key, a referer check Ola rejects, or a network block all surface later as a map 'error' event,
+ * never as a thrown exception a caller's try/catch would see. Pass onError to learn about those
+ * and show a fallback instead of leaving a silently blank map.
  * Returns { map, maplibregl, styleReady }: use maplibregl.Marker / .Popup for pins, and await
  * styleReady before adding your own sources or layers (it resolves after ~10s at the latest, so a
  * failed style can never hang the caller).
  */
-export async function createOlaMap(options) {
+export async function createOlaMap({ onError, ...options }) {
   const maplibregl = await loadMapLibre()
   const map = new maplibregl.Map({
     style: OLA_STYLE_URL,
@@ -49,7 +53,9 @@ export async function createOlaMap(options) {
   )
   map.on('error', (e) => {
     const message = String(e?.error?.message ?? e)
-    if (!message.includes('3d_model')) console.warn('[map]', message)
+    if (message.includes('3d_model')) return
+    console.warn('[map]', message)
+    onError?.(message)
   })
   const styleReady = new Promise((resolve) => {
     map.once('style.load', resolve)

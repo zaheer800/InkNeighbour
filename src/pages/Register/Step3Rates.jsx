@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { signUpMetadata } from '../../lib/authProfile'
 import { makeShopSlug } from '../../lib/slugify'
 import Footer from '../../components/Footer'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 
 function FreeDeliveryToggle({ form, set }) {
@@ -54,6 +55,7 @@ const DEFAULT_TIERS = [
 ]
 
 export default function Step3Rates() {
+  useDocumentTitle('Register — Set your rates')
   const { t } = useTranslation()
   const navigate = useNavigate()
 

@@ -5,8 +5,10 @@ import { useOwner } from '../../hooks/useOwner'
 import StarRating from '../../components/StarRating'
 import AppNav from '../../components/AppNav'
 import DashboardNav from '../../components/DashboardNav'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 export default function DashboardFeedback() {
+  useDocumentTitle('Feedback')
   const { t } = useTranslation()
   const { owner, loading: ownerLoading } = useOwner()
   const [feedback, setFeedback] = useState([])

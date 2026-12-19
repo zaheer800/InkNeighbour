@@ -91,6 +91,17 @@ Object.defineProperty(window, 'matchMedia', {
   }))
 })
 
+// jsdom doesn't implement scrollIntoView
+Element.prototype.scrollIntoView = vi.fn()
+
+// jsdom doesn't implement IntersectionObserver — report immediately intersecting
+// so components gating UI behind it (e.g. "is this section in view") render as visible
+global.IntersectionObserver = vi.fn().mockImplementation(callback => ({
+  observe: el => callback([{ isIntersecting: true, target: el }]),
+  unobserve: vi.fn(),
+  disconnect: vi.fn()
+}))
+
 Object.defineProperty(navigator, 'clipboard', {
   writable: true,
   value: { writeText: vi.fn().mockResolvedValue(undefined) }

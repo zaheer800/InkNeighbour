@@ -10,6 +10,7 @@ import ProviderTypeSelector from '../../components/ProviderTypeSelector'
 import { countryOptions, DEFAULT_COUNTRY, COUNTRIES } from '../../lib/countries'
 import { supabase } from '../../lib/supabase'
 import { signUpMetadata } from '../../lib/authProfile'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const DIAL_OPTIONS = Object.values(COUNTRIES).map(c => ({
   countryCode: c.code,
@@ -27,6 +28,7 @@ const DEFAULT_FORM = {
 }
 
 export default function Step1Details() {
+  useDocumentTitle('Register your printer')
   const { t } = useTranslation()
   const navigate = useNavigate()
 

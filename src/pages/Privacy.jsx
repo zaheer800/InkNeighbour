@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, MessageCircle } from 'lucide-react'
 import AppNav from '../components/AppNav'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 function Section({ title, children }) {
   return (
@@ -12,6 +13,7 @@ function Section({ title, children }) {
 }
 
 export default function Privacy() {
+  useDocumentTitle('Privacy policy')
   return (
     <div className="min-h-screen bg-bg">
       <AppNav />

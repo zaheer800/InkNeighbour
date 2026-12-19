@@ -12,6 +12,7 @@ import Card from '../../components/ui/Card'
 import Modal from '../../components/ui/Modal'
 import AppNav from '../../components/AppNav'
 import DashboardNav from '../../components/DashboardNav'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const STATE_BADGE = {
   ready: 'green', busy: 'violet', error: 'red', offline: 'red',
@@ -131,6 +132,7 @@ function PrinterCard({ printer, agent, supplies, t, onSave, onRemove }) {
 }
 
 export default function Printers() {
+  useDocumentTitle('Printers')
   const { t } = useTranslation()
   const p = usePrinters()
   const [filter, setFilter] = useState('all')
