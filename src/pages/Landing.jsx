@@ -75,6 +75,7 @@ export default function Landing() {
   const [pincode, setPincode] = useState('')
   const [locating, setLocating] = useState(false)
   const [locError, setLocError] = useState('')
+  const [pincodeError, setPincodeError] = useState('')
 
   const lastOrder = (() => {
     try { return JSON.parse(localStorage.getItem('last_order')) } catch { return null }
@@ -82,7 +83,11 @@ export default function Landing() {
 
   function handleFind(e) {
     e.preventDefault()
-    if (pincode.trim()) navigate(`/find?pincode=${pincode.trim()}`)
+    if (!/^\d{6}$/.test(pincode)) {
+      setPincodeError('Enter a 6-digit pincode')
+      return
+    }
+    navigate(`/find?pincode=${pincode}`)
   }
 
   function detectLocation() {
@@ -200,12 +205,14 @@ export default function Landing() {
                 <input
                   type="text"
                   value={pincode}
-                  onChange={e => setPincode(e.target.value)}
+                  onChange={e => { setPincode(e.target.value.replace(/\D/g, '').slice(0, 6)); setPincodeError('') }}
                   placeholder="Enter your pincode"
                   className="flex-1 min-w-0 bg-transparent text-white placeholder:text-white/30 text-base font-medium focus:outline-none"
                   inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={10}
+                  autoComplete="postal-code"
+                  maxLength={6}
+                  aria-invalid={pincodeError ? 'true' : undefined}
+                  aria-describedby={pincodeError ? 'pincode-error' : undefined}
                 />
               </div>
               <button
@@ -216,6 +223,7 @@ export default function Landing() {
                 <ArrowRight size={18} className="text-white" />
               </button>
             </div>
+            {pincodeError && <p id="pincode-error" role="alert" className="text-red/80 text-xs mt-2 text-left">{pincodeError}</p>}
           </form>
 
           {/* Recent order */}

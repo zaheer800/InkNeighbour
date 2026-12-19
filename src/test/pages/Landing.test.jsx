@@ -76,6 +76,22 @@ describe('Landing page', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/find?pincode=400001')
   })
 
+  it('strips letters and caps the pincode at 6 digits', () => {
+    renderLanding()
+    const input = screen.getByPlaceholderText(/Enter your pincode/i)
+    fireEvent.change(input, { target: { value: '50o0171234' } })
+    expect(input).toHaveValue('500171')
+  })
+
+  it('shows a message and does not navigate for a short pincode', () => {
+    renderLanding()
+    const input = screen.getByPlaceholderText(/Enter your pincode/i)
+    fireEvent.change(input, { target: { value: '5001' } })
+    fireEvent.submit(input.closest('form'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a 6-digit pincode')
+  })
+
   it('renders a link to /register', () => {
     renderLanding()
     // The provider CTA cards link to /register
