@@ -58,6 +58,7 @@
     "filter_empty_desc": "Try the \"All\" filter to see every printer nearby.",
     "view_list": "List",
     "view_map": "Map",
+    "map_failed": "Map couldn't load — browse the list instead.",
     "delivery_radius": "Delivery radius",
     "order_cta": "Order from this shop",
     "order_home_cta": "Request a printout",
@@ -317,6 +318,7 @@
     "contact_call": "Call",
     "contact_whatsapp": "WhatsApp",
     "contact_directions": "Directions",
+    "map_failed": "Map couldn't load — here's the address",
     "services_title": "Additional services",
     "delivery_tiers_title": "Delivery fees",
     "delivery_fee_estimated": "Actual delivery fee confirmed by the shop based on your distance."

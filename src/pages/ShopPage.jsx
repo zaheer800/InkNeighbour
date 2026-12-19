@@ -75,7 +75,7 @@ export default function ShopPage() {
             if (owner.id) {
               const { data: rel } = await supabase
                 .from('owner_reliability')
-                .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs')
+                .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs, total_jobs')
                 .eq('owner_id', owner.id)
                 .maybeSingle()
               setReliability(rel || null)
@@ -110,7 +110,7 @@ export default function ShopPage() {
           // map effect fires (ref is null while loading=true hides the div).
           const { data: rel } = await supabase
             .from('owner_reliability')
-            .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs')
+            .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs, total_jobs')
             .eq('owner_id', shopOwner.id)
             .maybeSingle()
           setShopData({ owner: shopOwner, society: null })
@@ -142,6 +142,7 @@ export default function ShopPage() {
 
   const shopMapRef = useRef(null)
   const shopMapInstanceRef = useRef(null)
+  const [shopMapFailed, setShopMapFailed] = useState(false)
 
   useEffect(() => {
     const lat = shopData?.owner?.lat
@@ -150,6 +151,7 @@ export default function ShopPage() {
     if (!isShop || !lat || !lng) return
 
     let cancelled = false
+    setShopMapFailed(false)
     ;(async () => {
       await new Promise(r => requestAnimationFrame(r))
       if (cancelled || !shopMapRef.current) return
@@ -163,12 +165,14 @@ export default function ShopPage() {
           keyboard: false,
           doubleClickZoom: false,
           touchZoomRotate: false,
+          onError: () => { if (!cancelled) setShopMapFailed(true) },
         })
         if (cancelled) { try { map?.remove() } catch { /* ignore */ } return }
         shopMapInstanceRef.current = map
         new maplibregl.Marker({ draggable: false, color: '#7C3AED' }).setLngLat([lng, lat]).addTo(map)
       } catch (err) {
         console.error('[ShopPage] map init error:', err)
+        if (!cancelled) setShopMapFailed(true)
       }
     })()
 
@@ -222,8 +226,12 @@ export default function ShopPage() {
   const maxJobs     = reliability?.max_active_jobs ?? owner.max_active_jobs ?? 3
   const isAtJobLimit = activeCount >= maxJobs
 
-  const avgMins          = reliability?.avg_response_minutes ? parseFloat(reliability.avg_response_minutes) : null
-  const reliabilityScore = reliability?.reliability_score   ? parseFloat(reliability.reliability_score)    : null
+  // Only trust the score/avg-response once there's enough history (matches the owner
+  // dashboard's gate in useReliability.js) — a shop with 1-2 noisy jobs shouldn't show
+  // a misleadingly precise public score.
+  const hasEnoughData    = (reliability?.total_jobs ?? 0) >= 5
+  const avgMins          = hasEnoughData && reliability?.avg_response_minutes ? parseFloat(reliability.avg_response_minutes) : null
+  const reliabilityScore = hasEnoughData && reliability?.reliability_score   ? parseFloat(reliability.reliability_score)    : null
   const completedJobs    = reliability?.completed_jobs      ? parseInt(reliability.completed_jobs)          : 0
   const slotsOpen        = Math.max(0, maxJobs - activeCount)
   const isOpen           = owner.status === 'active' && getEffectiveState(owner, []) === 'AVAILABLE'
@@ -638,7 +646,14 @@ export default function ShopPage() {
           {/* Map + address + contact */}
           {owner.lat && owner.lng ? (
             <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
-              <div ref={shopMapRef} className="h-52" />
+              {shopMapFailed ? (
+                <div className="h-52 flex flex-col items-center justify-center gap-1.5 bg-bg text-center px-6">
+                  <p className="text-sm font-medium text-ink">{t('shop.map_failed')}</p>
+                  {owner.shop_address && <p className="text-xs text-muted">{owner.shop_address}</p>}
+                </div>
+              ) : (
+                <div ref={shopMapRef} className="h-52" />
+              )}
               <div className="p-4 space-y-3">
                 {owner.shop_address && (
                   <div>

@@ -281,9 +281,11 @@ export default function Find() {
 
   const mapContainerRef = useRef(null)
   const mapInstanceRef = useRef(null)
+  const [mapFailed, setMapFailed] = useState(false)
 
   useEffect(() => {
     if (viewMode !== 'map') return
+    setMapFailed(false)
 
     let cancelled = false
     ;(async () => {
@@ -295,6 +297,7 @@ export default function Find() {
           center: [mapCenter[1], mapCenter[0]],
           zoom: 13,
           scrollZoom: false,
+          onError: () => { if (!cancelled) setMapFailed(true) },
         })
         if (cancelled) { try { map?.remove() } catch { /* ignore */ } return }
         mapInstanceRef.current = map
@@ -379,6 +382,7 @@ export default function Find() {
         })
       } catch (err) {
         console.error('[Find] map init error:', err)
+        if (!cancelled) setMapFailed(true)
       }
     })()
 
@@ -528,6 +532,15 @@ export default function Find() {
               nextAvailable={owner.nextAvailable}
             />
           ))
+        ) : mapFailed ? (
+          /* ── Map failed to load ──────────────────────────────────────── */
+          <div className="rounded-xl shadow-card h-80 sm:h-[500px] bg-surface flex flex-col items-center justify-center gap-3 text-center px-6">
+            <MapIcon size={32} className="text-muted" />
+            <p className="text-base font-medium text-ink">{t('find.map_failed')}</p>
+            <Button variant="secondary" size="sm" onClick={() => setViewMode('list')}>
+              {t('find.view_list')}
+            </Button>
+          </div>
         ) : (
           /* ── Map view ────────────────────────────────────────────────── */
           <div
@@ -537,7 +550,7 @@ export default function Find() {
         )}
 
         {/* Map legend */}
-        {viewMode === 'map' && !loading && allResults.length > 0 && (
+        {viewMode === 'map' && !mapFailed && !loading && allResults.length > 0 && (
           <div className="flex items-center gap-4 text-xs text-muted bg-surface rounded-xl px-4 py-2.5 shadow-card">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full bg-orange inline-block" />
