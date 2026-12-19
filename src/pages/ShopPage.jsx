@@ -127,6 +127,19 @@ export default function ShopPage() {
     load()
   }, [slug])
 
+  const orderFormRef = useRef(null)
+  const [showBottomNav, setShowBottomNav] = useState(false)
+
+  useEffect(() => {
+    const el = orderFormRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowBottomNav(entry.isIntersecting)
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [loading, shopData])
+
   const shopMapRef = useRef(null)
   const shopMapInstanceRef = useRef(null)
 
@@ -276,7 +289,9 @@ export default function ShopPage() {
       const e = {}
       if (!form.customer_name.trim())  e.customer_name  = t('register.validation_required')
       if (!form.customer_flat.trim())  e.customer_flat  = t('register.validation_required')
-      if (!form.customer_phone.trim()) e.customer_phone = t('register.validation_required')
+      const rawPhone = form.customer_phone.replace(/\s/g, '')
+      if (!rawPhone) e.customer_phone = t('register.validation_required')
+      else if (country.phone_regex && !country.phone_regex.test(rawPhone)) e.customer_phone = t('register.validation_phone')
       return e
     }
     if (step === 1) {
@@ -287,7 +302,16 @@ export default function ShopPage() {
 
   function handleNext() {
     const e = validateStep()
-    if (Object.keys(e).length > 0) { setErrors(e); return }
+    if (Object.keys(e).length > 0) {
+      setErrors(e)
+      // Validation errors can push fields below the fold, right under the fixed
+      // bottom nav, with no scroll to reveal them — scroll the first one into view.
+      requestAnimationFrame(() => {
+        const fields = document.querySelectorAll('#order-form .text-red')
+        fields[fields.length - 1]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      })
+      return
+    }
     if (step < STEPS.length - 1) setStep(s => s + 1)
   }
 
@@ -719,7 +743,7 @@ export default function ShopPage() {
       {/* ══════════════════════════════════════════
           ORDER FORM
       ══════════════════════════════════════════ */}
-      <div id="order-form" className="max-w-lg mx-auto w-full px-4 pb-28">
+      <div id="order-form" ref={orderFormRef} className="max-w-lg mx-auto w-full px-4 pb-28">
 
         {/* Section divider */}
         <div className="flex items-center gap-4 py-6">
@@ -775,7 +799,7 @@ export default function ShopPage() {
           {/* Step 2: Upload */}
           {step === 1 && (
             <>
-              {errors.file && <p className="text-sm text-red">{errors.file}</p>}
+              {errors.file && <p className="text-sm text-red scroll-mb-24">{errors.file}</p>}
               <UploadZone
                 onFileReady={({ file, pageCount }) => {
                   setField('file', file)
@@ -912,25 +936,28 @@ export default function ShopPage() {
         </div>
       </div>
 
-      {/* Sticky bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-sm border-t border-border px-4 py-3 z-20">
-        <div className="max-w-lg mx-auto flex gap-3">
-          {step > 0 && (
-            <Button variant="ghost" size="md" onClick={() => setStep(s => s - 1)} className="flex-shrink-0">
-              Back
-            </Button>
-          )}
-          {step < STEPS.length - 1 ? (
-            <Button size="md" onClick={handleNext} className="flex-1">
-              Continue
-            </Button>
-          ) : (
-            <Button size="md" onClick={handleSubmit} loading={submitting} className="flex-1">
-              {submitting ? 'Placing order...' : t('shop.place_order', { amount: fmt(breakdown.total) })}
-            </Button>
-          )}
+      {/* Sticky bottom nav — only while the order form is in view, so it
+          doesn't float over the hero/stats/payment sections above it */}
+      {showBottomNav && (
+        <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-sm border-t border-border px-4 py-3 z-20">
+          <div className="max-w-lg mx-auto flex gap-3">
+            {step > 0 && (
+              <Button variant="ghost" size="md" onClick={() => setStep(s => s - 1)} className="flex-shrink-0">
+                Back
+              </Button>
+            )}
+            {step < STEPS.length - 1 ? (
+              <Button size="md" onClick={handleNext} className="flex-1">
+                Continue
+              </Button>
+            ) : (
+              <Button size="md" onClick={handleSubmit} loading={submitting} className="flex-1">
+                {submitting ? 'Placing order...' : t('shop.place_order', { amount: fmt(breakdown.total) })}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <Footer />
     </div>

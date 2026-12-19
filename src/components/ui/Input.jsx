@@ -46,7 +46,7 @@ const Input = forwardRef(function Input(
           </button>
         )}
       </div>
-      {error && <p className="text-sm text-red">{error}</p>}
+      {error && <p className="text-sm text-red scroll-mb-24">{error}</p>}
       {hint && !error && <p className="text-sm text-muted">{hint}</p>}
     </div>
   )
