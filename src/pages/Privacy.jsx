@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, MessageCircle } from 'lucide-react'
 import AppNav from '../components/AppNav'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 function Section({ title, children }) {
   return (
@@ -12,6 +13,7 @@ function Section({ title, children }) {
 }
 
 export default function Privacy() {
+  useDocumentTitle('Privacy policy')
   return (
     <div className="min-h-screen bg-bg">
       <AppNav />
@@ -32,7 +34,7 @@ export default function Privacy() {
         <div className="bg-surface rounded-2xl shadow-card border border-border/60 p-6 sm:p-8 space-y-8">
 
           <Section title="Who we are">
-            <p>InkNeighbour ("we", "us", "our") is a platform that connects home printer owners with neighbours in the same residential society for on-demand printing services. Our website is at <strong>inkneighbour.zakapedia.in</strong>.</p>
+            <p>InkNeighbour (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is a platform that connects home printer owners with neighbours in the same residential society for on-demand printing services. Our website is at <strong>inkneighbour.zakapedia.in</strong>.</p>
           </Section>
 
           <Section title="What information we collect">

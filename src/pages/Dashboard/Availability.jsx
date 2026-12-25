@@ -6,11 +6,13 @@ import { useAvailability } from '../../hooks/useAvailability'
 import Button from '../../components/ui/Button'
 import AppNav from '../../components/AppNav'
 import DashboardNav from '../../components/DashboardNav'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const DAY_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
 export default function DashboardAvailability() {
+  useDocumentTitle('Availability')
   const { t } = useTranslation()
   const {
     schedules,

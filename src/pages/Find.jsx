@@ -5,11 +5,13 @@ import { Printer, Home, Store, Filter, List, Map as MapIcon, LocateFixed } from 
 import { createOlaMap } from '../lib/olaMap'
 import { supabase } from '../lib/supabase'
 import { formatCurrency } from '../lib/countries'
-import { getEffectiveState, resolveNextAvailable } from '../lib/availability'
+import { resolveNextAvailable } from '../lib/availability'
+import { pincodeLooseMatch } from '../lib/pincodeMatch'
 import Button from '../components/ui/Button'
 import Footer from '../components/Footer'
 import AppNav from '../components/AppNav'
 import ProviderCard from '../components/ProviderCard'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 // Popup content is HTML built from owner-entered text (shop and owner names), so it must be escaped.
 const escapeHtml = (v) =>
@@ -56,6 +58,7 @@ async function geocodePincode(pincode) {
 }
 
 export default function Find() {
+  useDocumentTitle('Find a printer near you')
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const pincode = searchParams.get('pincode') || ''
@@ -102,6 +105,7 @@ export default function Find() {
             .select(`
               id, name, slug, shop_name, shop_address, locality, landmark, lat, lng,
               status, bw_rate, color_rate, delivery_fee, country_code, provider_type,
+              banner_url, description,
               manual_state, system_override, override_expires_at,
               feedback(star_rating),
               delivery_fee_tiers(max_km, fee)
@@ -125,19 +129,22 @@ export default function Find() {
         return
       }
 
-      // Pincode/locality mode — run home query, shop query, and pincode geocode in parallel
+      // Pincode/locality mode — run home query, shop query, and pincode geocode in parallel.
+      // No exact postal_code filter here: results are filtered client-side below using
+      // geocode+radius (same treatment as shops), with postal_code match as fallback.
       const homeQuery = pincode
         ? supabase
             .from('owners')
             .select(`
               id, name, shop_name, status, bw_rate, color_rate, delivery_fee,
               country_code, provider_type, manual_state, system_override, override_expires_at,
+              lat, lng,
               societies!inner(id, name, slug, city, state, postal_code),
               feedback(star_rating)
             `)
             .eq('provider_type', 'home')
-            .eq('societies.postal_code', pincode)
             .eq('status', 'active')
+            .limit(200)
         : Promise.resolve({ data: [] })
 
       const shopQuery = supabase
@@ -145,6 +152,7 @@ export default function Find() {
         .select(`
           id, name, slug, shop_name, shop_address, locality, landmark, lat, lng,
           status, bw_rate, color_rate, delivery_fee, country_code, provider_type,
+          banner_url, description,
           manual_state, system_override, override_expires_at,
           feedback(star_rating),
           delivery_fee_tiers(max_km, fee)
@@ -161,13 +169,39 @@ export default function Find() {
 
       if (pincodeCenter) setPincodeLatLng([pincodeCenter.lat, pincodeCenter.lng])
 
-      setHomeShops(homeRes.data || [])
+      const rawHomes = homeRes.data || []
+
+      // Same treatment as shops: proximity when we have coords + a geocoded centre,
+      // else fall back to the society's postal_code (exact, then same-postal-circle prefix).
+      const filteredHomes = rawHomes
+        .map(s => {
+          const hasCoords = s.lat != null && s.lng != null
+          const distKm = hasCoords && pincodeCenter
+            ? haversineKm(pincodeCenter.lat, pincodeCenter.lng, s.lat, s.lng)
+            : null
+          return { ...s, _distKm: distKm }
+        })
+        .filter(s => {
+          if (s._distKm != null) return s._distKm <= PINCODE_RADIUS_KM
+          if (!pincode) return true
+          return pincodeLooseMatch(s.societies?.postal_code, pincode)
+        })
+        .sort((a, b) => {
+          if (a._distKm != null && b._distKm != null) return a._distKm - b._distKm
+          if (a._distKm != null) return -1
+          if (b._distKm != null) return 1
+          return 0
+        })
+        .map(({ _distKm, ...s }) => _distKm != null ? { ...s, distance_km: _distKm } : s)
+
+      setHomeShops(filteredHomes)
 
       const rawShops = shopRes.data || []
 
       // Primary: proximity search using geocoded pincode centre (works even when
       // shop_address pincode differs from the searched pincode due to geocoding drift).
-      // Fallback: text match in shop_address/locality for shops without coordinates.
+      // Fallback: text match in shop_address/locality, then same-postal-circle prefix,
+      // for shops without coordinates or when geocoding failed.
       const filteredShops = rawShops
         .map(s => {
           const hasCoords = s.lat != null && s.lng != null
@@ -179,7 +213,7 @@ export default function Find() {
         .filter(s => {
           if (s._distKm != null) return s._distKm <= PINCODE_RADIUS_KM
           if (!pincode) return true
-          return (s.shop_address || '').includes(pincode) || (s.locality || '').includes(pincode)
+          return pincodeLooseMatch(s.shop_address, pincode) || pincodeLooseMatch(s.locality, pincode)
         })
         .sort((a, b) => {
           if (a._distKm != null && b._distKm != null) return a._distKm - b._distKm
@@ -249,9 +283,11 @@ export default function Find() {
 
   const mapContainerRef = useRef(null)
   const mapInstanceRef = useRef(null)
+  const [mapFailed, setMapFailed] = useState(false)
 
   useEffect(() => {
     if (viewMode !== 'map') return
+    setMapFailed(false)
 
     let cancelled = false
     ;(async () => {
@@ -263,8 +299,9 @@ export default function Find() {
           center: [mapCenter[1], mapCenter[0]],
           zoom: 13,
           scrollZoom: false,
+          onError: () => { if (!cancelled) setMapFailed(true) },
         })
-        if (cancelled) { try { map?.remove() } catch { /* ignore */ } ; return }
+        if (cancelled) { try { map?.remove() } catch { /* ignore */ } return }
         mapInstanceRef.current = map
 
         // Wait for style before adding sources/layers
@@ -298,10 +335,24 @@ export default function Find() {
           const badgeBg = isShop ? '#ede9fe' : '#fff7ed'
           const badgeClr = isShop ? '#7C3AED' : '#FF6B35'
 
+          // Banner/description are owner-entered — only trust an https URL, and
+          // escape both before splicing into this raw HTML string.
+          const bannerUrl = typeof owner.banner_url === 'string' && owner.banner_url.startsWith('https://')
+            ? owner.banner_url
+            : null
+          const bannerHtml = bannerUrl
+            ? `<img src="${escapeHtml(bannerUrl)}" alt="" style="width:100%;height:60px;object-fit:cover;border-radius:6px;margin-bottom:6px;" />`
+            : ''
+          const descriptionHtml = owner.description
+            ? `<p style="font-size:11px;color:#374151;margin:0 0 8px;line-height:1.4">${escapeHtml(owner.description)}</p>`
+            : ''
+
           const popupHtml = `<div style="min-width:180px;font-family:Inter,sans-serif;">
+  ${bannerHtml}
   <span style="font-size:11px;font-weight:700;padding:2px 6px;border-radius:100px;background:${badgeBg};color:${badgeClr};display:inline-block;margin-bottom:6px;">${badge}</span>
   <p style="font-weight:700;font-size:13px;color:#0A0A0F;line-height:1.3;margin:0 0 2px">${escapeHtml(shopTitle)}</p>
   <p style="font-size:11px;color:#6B7280;margin:0 0 8px">by ${escapeHtml(String(owner.name ?? '').split(' ')[0])}</p>
+  ${descriptionHtml}
   <div style="display:flex;gap:6px;font-size:11px;flex-wrap:wrap;margin-bottom:${slug ? '8' : '0'}px">
     <span style="background:#F4F3FF;padding:2px 8px;border-radius:100px;">B&amp;W ${escapeHtml(fmt(owner.bw_rate))}/pg</span>
     <span style="background:#F4F3FF;padding:2px 8px;border-radius:100px;">Colour ${escapeHtml(fmt(owner.color_rate))}/pg</span>
@@ -333,6 +384,7 @@ export default function Find() {
         })
       } catch (err) {
         console.error('[Find] map init error:', err)
+        if (!cancelled) setMapFailed(true)
       }
     })()
 
@@ -340,9 +392,8 @@ export default function Find() {
       cancelled = true
       try { mapInstanceRef.current?.remove() } catch { /* ignore */ }
       mapInstanceRef.current = null
-      olaMapsRef.current = null
     }
-  }, [viewMode, displayed, mapCenter, isGpsMode, userLat, userLng, pincodeLatLng, backHref]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [viewMode, displayed, mapCenter, isGpsMode, userLat, userLng, pincodeLatLng, backHref])
 
   return (
     <div className="min-h-screen bg-bg flex flex-col">
@@ -483,6 +534,15 @@ export default function Find() {
               nextAvailable={owner.nextAvailable}
             />
           ))
+        ) : mapFailed ? (
+          /* ── Map failed to load ──────────────────────────────────────── */
+          <div className="rounded-xl shadow-card h-80 sm:h-[500px] bg-surface flex flex-col items-center justify-center gap-3 text-center px-6">
+            <MapIcon size={32} className="text-muted" />
+            <p className="text-base font-medium text-ink">{t('find.map_failed')}</p>
+            <Button variant="secondary" size="sm" onClick={() => setViewMode('list')}>
+              {t('find.view_list')}
+            </Button>
+          </div>
         ) : (
           /* ── Map view ────────────────────────────────────────────────── */
           <div
@@ -492,7 +552,7 @@ export default function Find() {
         )}
 
         {/* Map legend */}
-        {viewMode === 'map' && !loading && allResults.length > 0 && (
+        {viewMode === 'map' && !mapFailed && !loading && allResults.length > 0 && (
           <div className="flex items-center gap-4 text-xs text-muted bg-surface rounded-xl px-4 py-2.5 shadow-card">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full bg-orange inline-block" />

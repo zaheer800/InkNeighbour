@@ -10,6 +10,7 @@ import { formatCurrency } from '../lib/countries'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
 import Footer from '../components/Footer'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 function buildWhatsAppLink(phone, shopUrl, ownerName, shopName) {
   const text = `Hi ${ownerName},\n\nYour InkNeighbour shop "${shopName}" has been approved and is ready to go live!\n\nShare this link with your neighbours:\n${shopUrl}\n\nPrint it. Drop it. Done.`
@@ -28,6 +29,7 @@ function buildRejectionWhatsAppLink(phone, ownerName, shopName) {
 }
 
 export default function Admin() {
+  useDocumentTitle('Admin')
   const { t } = useTranslation()
   const { signOut } = useAuth()
   const [shops, setShops] = useState([])
@@ -35,7 +37,7 @@ export default function Admin() {
   const [stats, setStats] = useState({ jobs_today: 0, gmv_month: 0 })
   const [defaults, setDefaults] = useState({ bw: '2', color: '5', delivery: '8' })
   const [emailStatus, setEmailStatus] = useState({}) // user_id → boolean
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
   const [savingDefaults, setSavingDefaults] = useState(false)
   const [justApproved, setJustApproved] = useState(null)
   const [justRejected, setJustRejected] = useState(null)

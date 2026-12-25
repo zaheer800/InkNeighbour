@@ -8,6 +8,7 @@ import UPIQRCode from '../components/UPIQRCode'
 import Button from '../components/ui/Button'
 import AppNav from '../components/AppNav'
 import Footer from '../components/Footer'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const STATUS_STEPS = [
   { key: 'submitted',  label: 'Received',  icon: ClipboardList },
@@ -26,6 +27,7 @@ function getStepIndex(status) {
 }
 
 export default function OrderConfirm() {
+  useDocumentTitle('Order confirmation')
   const { slug, jobId } = useParams()
   const { t } = useTranslation()
   const [job, setJob] = useState(null)
@@ -157,7 +159,7 @@ export default function OrderConfirm() {
             <p className="text-5xl font-black font-mono tracking-[0.2em] text-ink">{job.delivery_pin}</p>
             <p className="text-sm text-muted leading-relaxed">
               Share this PIN with the owner when they arrive at your door.<br />
-              They'll need it to confirm delivery.
+              They&apos;ll need it to confirm delivery.
             </p>
           </div>
         )}

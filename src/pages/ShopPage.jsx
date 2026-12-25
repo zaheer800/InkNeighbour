@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import {
   Printer, Zap, Clock, Users, Smartphone, Banknote,
   Copy as CopyIcon, Layers, Search, Phone, MessageCircle, Navigation, ShieldCheck,
-  ScanLine, BookOpen, Camera, Star, Package, CheckCircle2, Truck, Info
+  ScanLine, BookOpen, Camera, Package, CheckCircle2, Truck
 } from 'lucide-react'
 import { getEffectiveState } from '../lib/availability'
 import { createOlaMap } from '../lib/olaMap'
@@ -15,13 +15,13 @@ import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { formatCurrency, getCountry } from '../lib/countries'
 import { getRatePerPage, getPriceBreakdown } from '../lib/pricing'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { StarDisplay } from '../components/StarRating'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
 import UploadZone from '../components/UploadZone'
 import PriceBreakdown from '../components/PriceBreakdown'
-import UPIQRCode from '../components/UPIQRCode'
 import { getPaymentMethods } from '../payments/index'
 
 
@@ -76,7 +76,7 @@ export default function ShopPage() {
             if (owner.id) {
               const { data: rel } = await supabase
                 .from('owner_reliability')
-                .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs')
+                .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs, total_jobs')
                 .eq('owner_id', owner.id)
                 .maybeSingle()
               setReliability(rel || null)
@@ -95,9 +95,10 @@ export default function ShopPage() {
             id, name, slug, shop_name, shop_address, locality, landmark, lat, lng,
             status, bw_rate, color_rate, delivery_fee, upi_id, accept_cash,
             country_code, phone, max_active_jobs, provider_type, gst_number,
+            banner_url, description,
             manual_state, system_override, override_expires_at,
             feedback(star_rating),
-            service_menu(service_code, is_enabled, display_price),
+            service_menu(service_code, is_enabled, display_price, name, is_preset),
             delivery_fee_tiers(max_km, fee)
           `)
           .eq('slug', slug)
@@ -110,7 +111,7 @@ export default function ShopPage() {
           // map effect fires (ref is null while loading=true hides the div).
           const { data: rel } = await supabase
             .from('owner_reliability')
-            .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs')
+            .select('reliability_score, active_jobs_count, max_active_jobs, avg_response_minutes, completed_jobs, total_jobs')
             .eq('owner_id', shopOwner.id)
             .maybeSingle()
           setShopData({ owner: shopOwner, society: null })
@@ -127,8 +128,24 @@ export default function ShopPage() {
     load()
   }, [slug])
 
+  useDocumentTitle(shopData?.owner?.shop_name || shopData?.owner?.name || null)
+
+  const orderFormRef = useRef(null)
+  const [showBottomNav, setShowBottomNav] = useState(false)
+
+  useEffect(() => {
+    const el = orderFormRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowBottomNav(entry.isIntersecting)
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [loading, shopData])
+
   const shopMapRef = useRef(null)
   const shopMapInstanceRef = useRef(null)
+  const [shopMapFailed, setShopMapFailed] = useState(false)
 
   useEffect(() => {
     const lat = shopData?.owner?.lat
@@ -137,6 +154,7 @@ export default function ShopPage() {
     if (!isShop || !lat || !lng) return
 
     let cancelled = false
+    setShopMapFailed(false)
     ;(async () => {
       await new Promise(r => requestAnimationFrame(r))
       if (cancelled || !shopMapRef.current) return
@@ -150,12 +168,14 @@ export default function ShopPage() {
           keyboard: false,
           doubleClickZoom: false,
           touchZoomRotate: false,
+          onError: () => { if (!cancelled) setShopMapFailed(true) },
         })
-        if (cancelled) { try { map?.remove() } catch { /* ignore */ } ; return }
+        if (cancelled) { try { map?.remove() } catch { /* ignore */ } return }
         shopMapInstanceRef.current = map
         new maplibregl.Marker({ draggable: false, color: '#7C3AED' }).setLngLat([lng, lat]).addTo(map)
       } catch (err) {
         console.error('[ShopPage] map init error:', err)
+        if (!cancelled) setShopMapFailed(true)
       }
     })()
 
@@ -173,8 +193,17 @@ export default function ShopPage() {
   )
 
   if (!shopData) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <p className="text-muted">{t('errors.shop_not_found')}</p>
+    <div className="min-h-screen bg-bg flex flex-col">
+      <AppNav />
+      <div className="flex-1 flex items-center justify-center px-4">
+        <div className="text-center space-y-3 max-w-sm">
+          <Printer size={48} className="text-muted mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-ink">{t('errors.shop_not_found')}</h1>
+          <Link to="/find" className="text-violet font-semibold underline underline-offset-2">
+            {t('nav.find_printer')}
+          </Link>
+        </div>
+      </div>
     </div>
   )
 
@@ -192,7 +221,7 @@ export default function ShopPage() {
       : null
 
   const paymentMethods = getPaymentMethods(countryCode, owner)
-  const ratePerPage    = getRatePerPage(form.print_type, owner)
+  const ratePerPage    = getRatePerPage(form.print_type, owner, form.paper_size)
   const pages          = form.pageCount || 1
 
   // For print shops with tiers, delivery fee is confirmed by the owner on accept.
@@ -209,8 +238,12 @@ export default function ShopPage() {
   const maxJobs     = reliability?.max_active_jobs ?? owner.max_active_jobs ?? 3
   const isAtJobLimit = activeCount >= maxJobs
 
-  const avgMins          = reliability?.avg_response_minutes ? parseFloat(reliability.avg_response_minutes) : null
-  const reliabilityScore = reliability?.reliability_score   ? parseFloat(reliability.reliability_score)    : null
+  // Only trust the score/avg-response once there's enough history (matches the owner
+  // dashboard's gate in useReliability.js) — a shop with 1-2 noisy jobs shouldn't show
+  // a misleadingly precise public score.
+  const hasEnoughData    = (reliability?.total_jobs ?? 0) >= 5
+  const avgMins          = hasEnoughData && reliability?.avg_response_minutes ? parseFloat(reliability.avg_response_minutes) : null
+  const reliabilityScore = hasEnoughData && reliability?.reliability_score   ? parseFloat(reliability.reliability_score)    : null
   const completedJobs    = reliability?.completed_jobs      ? parseInt(reliability.completed_jobs)          : 0
   const slotsOpen        = Math.max(0, maxJobs - activeCount)
   const isOpen           = owner.status === 'active' && getEffectiveState(owner, []) === 'AVAILABLE'
@@ -276,7 +309,9 @@ export default function ShopPage() {
       const e = {}
       if (!form.customer_name.trim())  e.customer_name  = t('register.validation_required')
       if (!form.customer_flat.trim())  e.customer_flat  = t('register.validation_required')
-      if (!form.customer_phone.trim()) e.customer_phone = t('register.validation_required')
+      const rawPhone = form.customer_phone.replace(/\s/g, '')
+      if (!rawPhone) e.customer_phone = t('register.validation_required')
+      else if (country.phone_regex && !country.phone_regex.test(rawPhone)) e.customer_phone = t('register.validation_phone')
       return e
     }
     if (step === 1) {
@@ -287,7 +322,16 @@ export default function ShopPage() {
 
   function handleNext() {
     const e = validateStep()
-    if (Object.keys(e).length > 0) { setErrors(e); return }
+    if (Object.keys(e).length > 0) {
+      setErrors(e)
+      // Validation errors can push fields below the fold, right under the fixed
+      // bottom nav, with no scroll to reveal them — scroll the first one into view.
+      requestAnimationFrame(() => {
+        const fields = document.querySelectorAll('#order-form .text-red')
+        fields[fields.length - 1]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      })
+      return
+    }
     if (step < STEPS.length - 1) setStep(s => s + 1)
   }
 
@@ -352,18 +396,6 @@ export default function ShopPage() {
     }
   }
 
-  // ── Delivery copy for header ─────────────────────────────────────────────
-  function deliveryHeaderCopy() {
-    if (isShop) {
-      const tiers = owner.delivery_fee_tiers
-      if (tiers?.length) {
-        const minFee = Math.min(...tiers.map(t => t.fee))
-        return minFee === 0 ? 'Free delivery' : `Delivery from ${fmt(minFee)}`
-      }
-    }
-    return owner.delivery_fee > 0 ? `Delivery ${fmt(owner.delivery_fee)}` : 'Free delivery'
-  }
-
   // Short version for the 3-up rate tile — keeps text to one line
   function deliveryTileCopy() {
     if (isShop) {
@@ -387,6 +419,16 @@ export default function ShopPage() {
         className="relative overflow-hidden text-white"
         style={{ background: 'linear-gradient(135deg, #0A0A0F 0%, #1A1A2E 55%, #1E1040 100%)' }}
       >
+        {/* Owner-uploaded banner image, faded behind the gradient */}
+        {owner.banner_url && (
+          <img
+            src={owner.banner_url}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none select-none"
+          />
+        )}
+
         {/* Decorative faded printer in background */}
         <div className="absolute -right-6 -top-4 opacity-[0.04] pointer-events-none select-none" aria-hidden>
           <Printer size={260} strokeWidth={0.7} />
@@ -458,6 +500,11 @@ export default function ShopPage() {
             <p className="text-white/70 text-base mb-4">
               Right in your building · <span className="text-white font-semibold">{society?.name || 'Your society'}</span>
             </p>
+          )}
+
+          {/* Owner-entered description/tagline — JSX text node, React escapes it */}
+          {owner.description && (
+            <p className="text-white/80 text-sm mb-4 leading-relaxed">{owner.description}</p>
           )}
 
           {/* Rating */}
@@ -588,7 +635,7 @@ export default function ShopPage() {
                 { n: '1', icon: Package,      text: 'Upload your document and choose B&W or colour' },
                 { n: '2', icon: Printer,      text: `${owner.name.split(' ')[0]} prints it right in ${society?.name || 'your building'}` },
                 { n: '3', icon: Truck,        text: 'Delivered to your door — usually within the hour' },
-              ].map(({ n, icon: Icon, text }) => (
+              ].map(({ n, text }) => (
                 <div key={n} className="flex items-center gap-3">
                   <span className="w-8 h-8 rounded-full bg-violet/10 text-violet text-xs font-bold flex items-center justify-center flex-shrink-0">
                     {n}
@@ -611,7 +658,14 @@ export default function ShopPage() {
           {/* Map + address + contact */}
           {owner.lat && owner.lng ? (
             <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
-              <div ref={shopMapRef} className="h-52" />
+              {shopMapFailed ? (
+                <div className="h-52 flex flex-col items-center justify-center gap-1.5 bg-bg text-center px-6">
+                  <p className="text-sm font-medium text-ink">{t('shop.map_failed')}</p>
+                  {owner.shop_address && <p className="text-xs text-muted">{owner.shop_address}</p>}
+                </div>
+              ) : (
+                <div ref={shopMapRef} className="h-52" />
+              )}
               <div className="p-4 space-y-3">
                 {owner.shop_address && (
                   <div>
@@ -661,23 +715,25 @@ export default function ShopPage() {
             </div>
           ) : null}
 
-          {/* Services — show only enabled ones as a clean list */}
+          {/* Services — show only enabled ones (presets + owner-added custom services) */}
           {owner.service_menu?.filter(s => s.is_enabled).length > 0 && (
             <div className="bg-surface rounded-2xl shadow-card p-4">
               <p className="font-bold text-base text-ink mb-3">{t('shop.services_title')}</p>
               <div className="divide-y divide-border">
                 {owner.service_menu.filter(s => s.is_enabled).map(s => {
-                  const META = { scan: { icon: ScanLine, label: 'Scanning' }, photocopy: { icon: CopyIcon, label: 'Photocopy' }, binding: { icon: BookOpen, label: 'Binding' }, lamination: { icon: Layers, label: 'Lamination' }, passport_photo: { icon: Camera, label: 'Passport Photo' } }
-                  const m = META[s.service_code]
-                  if (!m) return null
-                  const Icon = m.icon
+                  const PRESET_META = { scan: { icon: ScanLine, label: 'Scanning' }, photocopy: { icon: CopyIcon, label: 'Photocopy' }, binding: { icon: BookOpen, label: 'Binding' }, lamination: { icon: Layers, label: 'Lamination' }, passport_photo: { icon: Camera, label: 'Passport Photo' } }
+                  const m = PRESET_META[s.service_code]
+                  const Icon = m?.icon || Package
+                  // Custom (non-preset) services use the owner-entered `name`; JSX text
+                  // node, so React escapes it — safe against stored XSS.
+                  const label = s.is_preset ? (t(`services.${s.service_code}`) || m?.label || s.service_code) : s.name
                   return (
-                    <div key={s.service_code} className="flex items-center justify-between py-2.5">
+                    <div key={s.id ?? s.service_code} className="flex items-center justify-between py-2.5">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-violet/10 flex items-center justify-center flex-shrink-0">
                           <Icon size={15} className="text-violet" />
                         </div>
-                        <span className="text-sm font-semibold text-ink">{t(`services.${s.service_code}`) || m.label}</span>
+                        <span className="text-sm font-semibold text-ink">{label}</span>
                       </div>
                       {s.display_price
                         ? <span className="text-sm font-bold text-violet">{s.display_price}</span>
@@ -714,7 +770,7 @@ export default function ShopPage() {
       {/* ══════════════════════════════════════════
           ORDER FORM
       ══════════════════════════════════════════ */}
-      <div id="order-form" className="max-w-lg mx-auto w-full px-4 pb-28">
+      <div id="order-form" ref={orderFormRef} className="max-w-lg mx-auto w-full px-4 pb-28">
 
         {/* Section divider */}
         <div className="flex items-center gap-4 py-6">
@@ -770,7 +826,7 @@ export default function ShopPage() {
           {/* Step 2: Upload */}
           {step === 1 && (
             <>
-              {errors.file && <p className="text-sm text-red">{errors.file}</p>}
+              {errors.file && <p className="text-sm text-red scroll-mb-24">{errors.file}</p>}
               <UploadZone
                 onFileReady={({ file, pageCount }) => {
                   setField('file', file)
@@ -874,6 +930,7 @@ export default function ShopPage() {
                 ratePerPage={ratePerPage}
                 deliveryFee={effectiveDeliveryFee}
                 countryCode={countryCode}
+                paperSize={form.paper_size}
               />
               {isShop && owner.delivery_fee_tiers?.length > 0 && (
                 <div className="bg-amber/10 border border-amber/20 rounded-xl px-4 py-3 text-sm text-amber leading-snug">
@@ -895,7 +952,7 @@ export default function ShopPage() {
                 </div>
               )}
               {form.payment_method === 'upi' && owner.upi_id && (
-                <p className="text-sm text-muted text-center">You'll be shown the UPI payment details after placing your order.</p>
+                <p className="text-sm text-muted text-center">You&apos;ll be shown the UPI payment details after placing your order.</p>
               )}
               {form.payment_method === 'cash' && (
                 <div className="bg-amber/10 border border-amber/30 rounded-xl p-3 text-sm text-amber font-medium">
@@ -907,25 +964,28 @@ export default function ShopPage() {
         </div>
       </div>
 
-      {/* Sticky bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-sm border-t border-border px-4 py-3 z-20">
-        <div className="max-w-lg mx-auto flex gap-3">
-          {step > 0 && (
-            <Button variant="ghost" size="md" onClick={() => setStep(s => s - 1)} className="flex-shrink-0">
-              Back
-            </Button>
-          )}
-          {step < STEPS.length - 1 ? (
-            <Button size="md" onClick={handleNext} className="flex-1">
-              Continue
-            </Button>
-          ) : (
-            <Button size="md" onClick={handleSubmit} loading={submitting} className="flex-1">
-              {submitting ? 'Placing order...' : t('shop.place_order', { amount: fmt(breakdown.total) })}
-            </Button>
-          )}
+      {/* Sticky bottom nav — only while the order form is in view, so it
+          doesn't float over the hero/stats/payment sections above it */}
+      {showBottomNav && (
+        <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-sm border-t border-border px-4 py-3 z-20">
+          <div className="max-w-lg mx-auto flex gap-3">
+            {step > 0 && (
+              <Button variant="ghost" size="md" onClick={() => setStep(s => s - 1)} className="flex-shrink-0">
+                Back
+              </Button>
+            )}
+            {step < STEPS.length - 1 ? (
+              <Button size="md" onClick={handleNext} className="flex-1">
+                Continue
+              </Button>
+            ) : (
+              <Button size="md" onClick={handleSubmit} loading={submitting} className="flex-1">
+                {submitting ? 'Placing order...' : t('shop.place_order', { amount: fmt(breakdown.total) })}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <Footer />
     </div>

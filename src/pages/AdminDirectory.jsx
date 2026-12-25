@@ -9,6 +9,7 @@ import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 import AppNav from '../components/AppNav'
 import Footer from '../components/Footer'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const STATUS_FILTERS = ['all', 'pending', 'active', 'paused', 'inactive']
 const STATUS_LABELS  = { all: 'All', pending: 'Pending', active: 'Active', paused: 'Paused', inactive: 'Inactive' }
@@ -24,6 +25,7 @@ function buildWhatsAppLink(phone, shopUrl, ownerName, shopName) {
 }
 
 export default function AdminDirectory() {
+  useDocumentTitle('Admin — Directory')
   const { signOut } = useAuth()
   const [shops, setShops] = useState([])
   const [societies, setSocieties] = useState([])

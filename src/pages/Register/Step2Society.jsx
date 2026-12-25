@@ -8,6 +8,7 @@ import SocietySearch from '../../components/SocietySearch'
 import ShopLocationMap from '../../components/ShopLocationMap'
 import Footer from '../../components/Footer'
 import { Info } from 'lucide-react'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 async function geocodePostalCode(code) {
   try {
@@ -22,6 +23,7 @@ async function geocodePostalCode(code) {
 }
 
 export default function Step2Society() {
+  useDocumentTitle('Register — Choose your society')
   const { t } = useTranslation()
   const navigate = useNavigate()
 

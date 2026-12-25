@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { useAuth } from '../hooks/useAuth'
+import Badge from '../components/ui/Badge'
 import {
   MapPin, LocateFixed, Loader2, Upload, Package,
-  CheckCircle, Home, Store, Star, Clock, Printer,
-  ArrowRight, ChevronRight, Zap, Shield, IndianRupee
+  CheckCircle, Home, Store, Star,
+  ArrowRight, Zap, Shield, IndianRupee,
+  Printer, BellRing, Activity, MonitorSmartphone
 } from 'lucide-react'
 
 /* ── Mock provider cards shown in the directory preview ── */
@@ -58,11 +61,21 @@ const MOCK_PROVIDERS = [
   },
 ]
 
+const isInstalledApp = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+
 export default function Landing() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+
+  // The installed app opens on "/". A signed-in owner should land on their dashboard, not a login prompt.
+  useEffect(() => {
+    if (session && isInstalledApp()) navigate('/dashboard', { replace: true })
+  }, [session, navigate])
   const [pincode, setPincode] = useState('')
   const [locating, setLocating] = useState(false)
   const [locError, setLocError] = useState('')
+  const [pincodeError, setPincodeError] = useState('')
 
   const lastOrder = (() => {
     try { return JSON.parse(localStorage.getItem('last_order')) } catch { return null }
@@ -70,7 +83,11 @@ export default function Landing() {
 
   function handleFind(e) {
     e.preventDefault()
-    if (pincode.trim()) navigate(`/find?pincode=${pincode.trim()}`)
+    if (!/^\d{6}$/.test(pincode)) {
+      setPincodeError('Enter a 6-digit pincode')
+      return
+    }
+    navigate(`/find?pincode=${pincode}`)
   }
 
   function detectLocation() {
@@ -110,10 +127,10 @@ export default function Landing() {
               Find a Printer
             </a>
             <Link
-              to="/login"
-              className="flex items-center min-h-[36px] px-4 rounded-xl border border-white/15 text-white/80 hover:text-white hover:border-white/30 text-sm font-semibold transition-colors"
+              to={session ? '/dashboard' : '/login'}
+              className="flex items-center min-h-[48px] px-4 rounded-xl border border-white/15 text-white/80 hover:text-white hover:border-white/30 text-sm font-semibold transition-colors"
             >
-              Owner Login
+              {session ? 'My Dashboard' : 'Owner Login'}
             </Link>
           </div>
         </div>
@@ -188,12 +205,14 @@ export default function Landing() {
                 <input
                   type="text"
                   value={pincode}
-                  onChange={e => setPincode(e.target.value)}
+                  onChange={e => { setPincode(e.target.value.replace(/\D/g, '').slice(0, 6)); setPincodeError('') }}
                   placeholder="Enter your pincode"
                   className="flex-1 min-w-0 bg-transparent text-white placeholder:text-white/30 text-base font-medium focus:outline-none"
                   inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={10}
+                  autoComplete="postal-code"
+                  maxLength={6}
+                  aria-invalid={pincodeError ? 'true' : undefined}
+                  aria-describedby={pincodeError ? 'pincode-error' : undefined}
                 />
               </div>
               <button
@@ -204,6 +223,7 @@ export default function Landing() {
                 <ArrowRight size={18} className="text-white" />
               </button>
             </div>
+            {pincodeError && <p id="pincode-error" role="alert" className="text-red/80 text-xs mt-2 text-left">{pincodeError}</p>}
           </form>
 
           {/* Recent order */}
@@ -272,7 +292,7 @@ export default function Landing() {
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-10">
             <span className="inline-block bg-orange/10 text-orange text-xs font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-4 border border-orange/15">
-              Who you'll find
+              Who you&apos;ll find
             </span>
             <h2 className="font-display font-black text-ink text-3xl sm:text-4xl mb-3">
               Two types of providers.<br className="hidden sm:block" /> One place to find them.
@@ -309,7 +329,10 @@ export default function Landing() {
 
                   {/* Name & type */}
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted mb-1">{p.label}</p>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{p.label}</p>
+                      <Badge label="Example listing" variant="muted" className="!px-2 !py-0.5 !text-[10px]" />
+                    </div>
                     <p className="font-display font-bold text-ink text-base leading-tight">{p.name}</p>
                   </div>
 
@@ -346,6 +369,83 @@ export default function Landing() {
               <LocateFixed size={16} /> See printers near you
             </button>
             <p className="text-muted text-xs mt-3">No account needed · Free to browse</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Printer management ── */}
+      <section className="bg-surface py-16 px-4 sm:px-6">
+        <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+          <div>
+            <span className="inline-block bg-violet/10 text-violet text-xs font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-4 border border-violet/15">
+              For print shops &amp; home owners
+            </span>
+            <h2 className="font-display font-black text-ink text-3xl sm:text-4xl mb-3 leading-tight">
+              Know your printer is ready before the customer does.
+            </h2>
+            <p className="text-muted text-base mb-6">
+              Install the free InkNeighbour Connect app on the PC next to your printer. See its status and ink or toner
+              levels from your phone, and get an alert before you run out.
+            </p>
+            <ul className="space-y-3 mb-7">
+              {[
+                { icon: Activity,          text: 'Live status: ready, busy, error or offline' },
+                { icon: Printer,           text: 'Ink and toner levels for every cartridge' },
+                { icon: BellRing,          text: 'Alerts for low supplies, errors and offline printers' },
+                { icon: MonitorSmartphone, text: 'Works with the printers you already own' },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-3 text-sm text-ink">
+                  <span className="w-8 h-8 rounded-lg bg-violet/10 flex items-center justify-center shrink-0">
+                    <Icon size={15} className="text-violet" />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 font-bold text-sm text-white px-6 py-3.5 rounded-2xl min-h-[52px] transition-opacity hover:opacity-90"
+              style={{ background: '#7C3AED' }}
+            >
+              Set up my shop <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          {/* Illustrative dashboard card */}
+          <div className="bg-bg rounded-3xl border border-border p-5 shadow-card" aria-hidden="true">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted mb-3">Example: My Printers</p>
+            <div className="bg-surface rounded-2xl border border-border p-4 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-green/10 flex items-center justify-center shrink-0">
+                    <Printer size={18} className="text-green" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-display font-bold text-ink text-sm truncate">Front desk</p>
+                    <p className="text-muted text-xs truncate">Colour laser · Shop PC</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-green/10 text-green shrink-0 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" /> Ready
+                </span>
+              </div>
+              {[
+                { label: 'Black', pct: 72, bar: 'bg-ink' },
+                { label: 'Cyan', pct: 64, bar: 'bg-sky' },
+                { label: 'Magenta', pct: 41, bar: 'bg-violet' },
+                { label: 'Yellow', pct: 9, bar: 'bg-amber', low: true },
+              ].map(({ label, pct, bar, low }) => (
+                <div key={label}>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="font-semibold text-ink">{label}</span>
+                    <span className={low ? 'font-bold text-amber' : 'text-muted'}>{pct}%{low ? ' · low' : ''}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-border overflow-hidden">
+                    <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

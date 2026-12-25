@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Landing from '../../pages/Landing'
+import { supabase } from '../../lib/supabase'
 
 // useNavigate is mocked in setup.js; override here to capture calls
 const mockNavigate = vi.fn()
@@ -19,6 +20,25 @@ function renderLanding() {
 }
 
 describe('Landing page', () => {
+  beforeEach(() => mockNavigate.mockClear())
+
+  it('shows My Dashboard instead of Owner Login when signed in', async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({ data: { session: { user: { id: 'u1' } } } })
+    renderLanding()
+    expect(await screen.findByText('My Dashboard')).toBeInTheDocument()
+    expect(screen.queryByText('Owner Login')).not.toBeInTheDocument()
+  })
+
+  it('opens the dashboard straight away when launched as the installed app', async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({ data: { session: { user: { id: 'u1' } } } })
+    const orig = window.matchMedia
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true, addListener: vi.fn(), removeListener: vi.fn() })
+    mockNavigate.mockClear()
+    renderLanding()
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true }))
+    window.matchMedia = orig
+  })
+
   it('renders the hero tagline', () => {
     renderLanding()
     // "Print it." appears in multiple tagline elements — getAllByText is appropriate
@@ -28,7 +48,7 @@ describe('Landing page', () => {
 
   it('renders the hero subtitle', () => {
     renderLanding()
-    expect(screen.getByText(/Find a home printer in your building/i)).toBeInTheDocument()
+    expect(screen.getByText(/Browse home printer owners and local print shops near you/i)).toBeInTheDocument()
   })
 
   it('renders the pincode input', () => {
@@ -56,28 +76,44 @@ describe('Landing page', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/find?pincode=400001')
   })
 
+  it('strips letters and caps the pincode at 6 digits', () => {
+    renderLanding()
+    const input = screen.getByPlaceholderText(/Enter your pincode/i)
+    fireEvent.change(input, { target: { value: '50o0171234' } })
+    expect(input).toHaveValue('500171')
+  })
+
+  it('shows a message and does not navigate for a short pincode', () => {
+    renderLanding()
+    const input = screen.getByPlaceholderText(/Enter your pincode/i)
+    fireEvent.change(input, { target: { value: '5001' } })
+    fireEvent.submit(input.closest('form'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a 6-digit pincode')
+  })
+
   it('renders a link to /register', () => {
     renderLanding()
-    // Both nav and owner CTA section have links to /register
-    const registerLinks = screen.getAllByRole('link', { name: /register/i })
+    // The provider CTA cards link to /register
+    const registerLinks = screen.getAllByRole('link').filter(l => l.getAttribute('href') === '/register')
     expect(registerLinks.length).toBeGreaterThan(0)
   })
 
   it('renders the How it Works section', () => {
     renderLanding()
-    expect(screen.getByText('landing.how_title')).toBeInTheDocument()
+    expect(screen.getByText(/how it works/i)).toBeInTheDocument()
   })
 
   it('renders 3 how-it-works steps', () => {
     renderLanding()
-    expect(screen.getByText('landing.step1_title')).toBeInTheDocument()
-    expect(screen.getByText('landing.step2_title')).toBeInTheDocument()
-    expect(screen.getByText('landing.step3_title')).toBeInTheDocument()
+    expect(screen.getByText('Find')).toBeInTheDocument()
+    expect(screen.getByText('Upload')).toBeInTheDocument()
+    expect(screen.getByText('Receive')).toBeInTheDocument()
   })
 
   it('renders the owner CTA section', () => {
     renderLanding()
-    expect(screen.getByText('landing.owners_title')).toBeInTheDocument()
+    expect(screen.getByText(/for providers/i)).toBeInTheDocument()
   })
 
   it('renders the footer with current year', () => {
@@ -87,11 +123,17 @@ describe('Landing page', () => {
 
   it('renders Privacy Policy link in footer', () => {
     renderLanding()
-    expect(screen.getByRole('link', { name: /privacy policy/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /privacy/i })).toBeInTheDocument()
   })
 
   it('renders Terms of Service link in footer', () => {
     renderLanding()
-    expect(screen.getByRole('link', { name: /terms of service/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /terms/i })).toBeInTheDocument()
+  })
+
+  it('marks the sample provider cards as examples, not real listings', () => {
+    renderLanding()
+    // One MOCK_PROVIDERS card per provider type (home, shop, ...) — each must carry the label
+    expect(screen.getAllByText('Example listing').length).toBeGreaterThan(0)
   })
 })

@@ -62,4 +62,14 @@ describe('PriceBreakdown', () => {
     render(<PriceBreakdown {...defaultProps} />)
     expect(screen.getByText(/5/)).toBeInTheDocument() // 5 pages
   })
+
+  it('shows the A3 multiplier label when paperSize is A3', () => {
+    render(<PriceBreakdown {...defaultProps} paperSize="A3" />)
+    expect(screen.getByText(/price\.a3_multiplier/)).toBeInTheDocument()
+  })
+
+  it('hides the A3 multiplier label for A4', () => {
+    render(<PriceBreakdown {...defaultProps} paperSize="A4" />)
+    expect(screen.queryByText(/price\.a3_multiplier/)).not.toBeInTheDocument()
+  })
 })

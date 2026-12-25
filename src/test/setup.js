@@ -37,6 +37,10 @@ vi.mock('../lib/supabase', () => ({
       signUp: vi.fn().mockResolvedValue({ data: { user: { id: 'uid-test' } }, error: null }),
       signOut: vi.fn().mockResolvedValue({})
     },
+    rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+    functions: {
+      invoke: vi.fn().mockResolvedValue({ data: null, error: null })
+    },
     from: vi.fn().mockReturnValue({
       select: vi.fn().mockReturnThis(),
       insert: vi.fn().mockReturnThis(),
@@ -54,7 +58,9 @@ vi.mock('../lib/supabase', () => ({
       from: vi.fn().mockReturnValue({
         upload: vi.fn().mockResolvedValue({ data: {}, error: null }),
         remove: vi.fn().mockResolvedValue({ data: {}, error: null }),
-        createSignedUrl: vi.fn().mockResolvedValue({ data: { signedUrl: 'https://example.com/file.pdf' }, error: null })
+        list: vi.fn().mockResolvedValue({ data: [], error: null }),
+        createSignedUrl: vi.fn().mockResolvedValue({ data: { signedUrl: 'https://example.com/file.pdf' }, error: null }),
+        getPublicUrl: vi.fn().mockReturnValue({ data: { publicUrl: 'https://example.com/logos/banner.png' } })
       })
     }
   }
@@ -84,6 +90,17 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn()
   }))
 })
+
+// jsdom doesn't implement scrollIntoView
+Element.prototype.scrollIntoView = vi.fn()
+
+// jsdom doesn't implement IntersectionObserver — report immediately intersecting
+// so components gating UI behind it (e.g. "is this section in view") render as visible
+global.IntersectionObserver = vi.fn().mockImplementation(callback => ({
+  observe: el => callback([{ isIntersecting: true, target: el }]),
+  unobserve: vi.fn(),
+  disconnect: vi.fn()
+}))
 
 Object.defineProperty(navigator, 'clipboard', {
   writable: true,
