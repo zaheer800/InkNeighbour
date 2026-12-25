@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.zakapedia.inkneighbour",
+      "sha256_cert_fingerprints": ["95:38:3B:C0:66:CA:BC:88:74:E1:67:6C:9A:57:DB:29:4A:F9:4B:53:43:B4:0B:7F:91:F3:68:D1:57:DE:75:08"]
+    }
+  }
+]
